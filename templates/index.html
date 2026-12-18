@@ -1,0 +1,21 @@
+<!doctype html><html><meta charset="utf-8"><title>Jazz PTI PDF</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+<h1>Jazz - Permission to Invoice</h1><p>Upload your documents to generate the PTI PDF.</p>
+{% if error %}<p class="error">{{error}}</p>{% endif %}
+<form id="upload-form" method="post" action="/api/pti/generate" enctype="multipart/form-data">
+<label>Upload Documents (select all related PDFs together)<input type="file" name="documents" accept="application/pdf" multiple required></label>
+<p>Select the invoices, purchase order and signed ATP/PAC documents together. Include the commercial summary if available.</p>
+<label>Department<input name="department" value="Rollout" required maxlength="60"></label>
+<label>Location<input name="location" value="C-B" required maxlength="60"></label>
+
+
+
+<label>Payment Milestone
+<input type="number" name="payment_milestone" min="1" step="1" placeholder="Enter year/cycle number, e.g. 4" required></label>
+<div id="milestones"></div>
+<button id="generate-button">Generate PTI PDF</button></form>
+<p id="generation-status" role="status"></p>
+<section id="pdf-result" hidden><h2>Your PTI PDF is ready</h2>
+<p><a id="download-pdf" download>Download PDF</a> &nbsp; <a id="open-pdf" target="_blank" rel="noopener">Open PDF</a></p>
+<iframe id="pdf-preview" title="Generated PTI PDF" style="width:100%;height:780px;border:1px solid #ccc"></iframe></section>
+<script src="{{ url_for('static', filename='app.js') }}" defer></script></html>
