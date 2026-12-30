@@ -40,7 +40,7 @@ def generate(invoice,po,acceptance,department,location,deduction,milestone):
 def render_combined(records,po_path,department,location):
     order=read(po_path)
     pn=field(r'PO No\s*:\s*([\w-]+)',order,'PO number').upper()
-    po_total=number_value(field(r'Total Value:\s*([\d,.]+)',order,'PO before-tax value'))
+    po_total=number_value(field(r'Total Value\s*:?\s*([\d,]+(?:\.\d+)?)',order,'PO before-tax value'))
     project=field(r'Notes / Special Instructions \(if any\):\s*([^\n]+)',order,'PO description')
     contractor=field(r'Order To\s*:\s*([^\n]+)',order,'Contractor')
     contractor='Wateen Telecom Ltd' if 'WATEEN TELECOM' in contractor.upper() else contractor
@@ -97,6 +97,8 @@ def render_combined(records,po_path,department,location):
         headers=['Sr No','PO #','PO Amount','Invoice #','Invoice Amount','Deduction','Net Amount','Description Links- Detail','Payment Milestone']
         for i,h in enumerate(headers):put(page,h,(edges[i],161,edges[i+1],169),5.5)
         percent=set(re.findall(r'(?:Off[- ]?Net\s+|Comments:\s*)(\d+%)',' '.join(read(r['path']) for r in records),re.I))
+        final_percent=set(re.findall(r'Comments:\s*Final\s+\d+(?:st|nd|rd|th)\s+remaining\s+(\d+%)', ' '.join(read(r['path']) for r in records), re.I))
+        if not percent:percent=final_percent
         title=project+('\n'+str(len(records))+'xRings (Listed Below)' if single_multi else ' (Listed Below)')+(' Invoice '+next(iter(percent)) if len(percent)==1 else '')
         vals=['',pn,money(po_total),invoice_reference(records),money(total),'',money(total),title,'']
         for i,v in enumerate(vals):put(page,v,(edges[i],169,edges[i+1],summary_end),5.28 if i<7 else 4.8,wrap=i==7)
@@ -119,7 +121,7 @@ def generate_package(plan):
         return generate(plan['invoice'],plan['po'],plan['acceptance'],plan['department'],plan['location'],'0',plan['milestone'])
     doc,_=render_combined(plan['records'],plan['po'],plan['department'],plan['location'])
     try:
-        for path in plan['sources']:
+        for path in dict.fromkeys(plan['sources']):
             with fitz.open(path) as source:doc.insert_pdf(source)
         return doc.tobytes(garbage=4,deflate=True),pti_filename(plan['invoice_reference'])
     finally:doc.close()

@@ -46,7 +46,8 @@ def match_supporting(records,acceptances,selection):
             if (i in selected and selected[i]==code) or (i not in selected and key in keys):candidates.append((i,a))
         if len(candidates)!=1:raise ValueError(f"Select or confirm exactly one ATP/PAC document for {key[0]} Ring {key[1]}.")
         i,a=candidates[0]
-        if i in used:raise ValueError('An ATP/PAC document matches multiple billed rows. Review the supporting documents.')
+        if i in used and (i in selected or key not in ring_keys(a[2])):
+            raise ValueError('A reused ATP/PAC must explicitly identify each billed Ring ID in its text.')
         used.add(i);matches.append(a[0])
     if len(used)!=len(acceptances):raise ValueError('Some ATP/PAC documents have no matching billed Ring ID.')
     return matches
@@ -68,7 +69,7 @@ def inspect_documents(documents):
         rings=[{'code':ring_code(r['key']),'label':f"{r['key'][0]} Ring {r['key'][1]}"} for r in records]
         for d in acceptances:
             matches=keys.intersection(supporting_ring_keys(d['path'],d['filename'],d['text']))
-            if len(matches)!=1:unmatched.append({'index':d['index'],'filename':d['filename']})
+            if not matches:unmatched.append({'index':d['index'],'filename':d['filename']})
     if not invoices:raise ValueError('No individual invoice was found in the selected files.')
     return {'invoices':invoices,'rings':rings,'unmatched':unmatched,
             'documents':[{'index':d['index'],'filename':d['filename'],'role':d['role']} for d in documents]}
@@ -90,7 +91,7 @@ def prepare_generation(documents,department,location,payment_milestone,attachmen
     if len({r['number'] for r in identities})!=len(identities):raise ValueError('Duplicate invoice number detected.')
     if any(r['po']!=po for r in identities):raise ValueError('Invoice PO does not match the uploaded purchase order.')
     total=sum((r['amount'] for r in identities),Decimal(0))
-    po_total=number_value(field(r'Total Value:\s*([\d,.]+)',read(orders[0]),'PO before-tax value'))
+    po_total=number_value(field(r'Total Value\s*:?\s*([\d,]+(?:\.\d+)?)',read(orders[0]),'PO before-tax value'))
     if total>po_total:raise ValueError('Invoice total exceeds the purchase order before-tax value.')
     if len({r['date'] for r in identities})!=1:raise ValueError('These invoices have different dates. Generate separate PTIs for each invoice date.')
     plan={'po':orders[0],'po_number':po,'department':department,'location':location,'milestone':code}

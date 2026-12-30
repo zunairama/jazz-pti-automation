@@ -114,7 +114,7 @@ def invoice_ring_rows(path):
                     key=next(iter(keys))
                     amounts=[w[4] for w in words if otc[0].x0-25<=w[0]<recurring[0].x0-3 and abs(w[1]-anchor[1])<3 and re.fullmatch(r'[\d,]+\.\d{2}',w[4])]
                     if len(amounts)!=1:raise ValueError('Cannot read the before-tax OTC amount for '+key[0])
-                    length=field(r'Ring\s*0*\d+\s*-\s*([\d.]+)\s*km',desc,'Ring length for '+key[0])
+                    length=field(r'Ring\s*0*\d+\s*-\s*(?:(?:On|Off)\s*-?\s*Net\s*:\s*)?([\d.]+)\s*km',desc,'Ring length for '+key[0])
                     city=field(r'IRU Charges\s+for\s*-\s*1 Pair\s*-\s*(.*?)\s*-\s*[A-Z]{3,6}\d+',desc,'City for '+key[0])
                     row=dict(identity);row.update(key=key,length=length,city=city,description=desc,amount=number_value(amounts[0]),line_order=int(anchor[4]))
                     rows.append(row)
@@ -174,15 +174,15 @@ def single_invoice_fields(invoice,po,department,location):
     if pn!=ip: raise ValueError(f'PO mismatch: invoice {ip}, purchase order {pn}.')
     number=field(r'Invoice Number\s+(\S+)',inv,'Invoice number')
     amount=Decimal(field(r'Bill Before Tax\s+([\d,.]+)',inv,'Invoice before-tax amount').replace(',',''))
-    total=Decimal(field(r'Total Value:\s*([\d,.]+)',order,'PO tax-exclusive total').replace(',',''))
+    total=Decimal(field(r'Total Value\s*:?\s*([\d,]+(?:\.\d+)?)',order,'PO tax-exclusive total').replace(',',''))
     deduct=Decimal('0')
     if not all(v.is_finite() for v in [amount,total,deduct]) or not 0<=deduct<=amount: raise ValueError('Invalid deduction or amount.')
     contractor=field(r'Order To\s*:\s*([^\n]+)',order,'Contractor')
     project=field(r'Notes / Special Instructions \(if any\):\s*([^\n]+)',order,'PO project description')
-    service=field(r'(IRU Charges\s+for\s*-.*?Off net)',inv,'Invoice service description')
+    service=field(r'(IRU Charges\s+for\s*-.*?(?:Off|On)\s*-?\s*net)',inv,'Invoice service description')
     # Match the original two-line description; omit invoice's generic IRU prefix.
-    site=re.sub(r'^IRU Charges\s+for\s*-\s*1 Pair\s*-\s*','',service,flags=re.I)
-    split=re.search(r'^(.*?)(LDH\d+.*)$',site,re.I)
+    site=re.sub(r'^IRU Charges\s+for\s*-\s*1\s+Pair\s*-\s*','',service,flags=re.I)
+    split=re.search(r'^(.*?)([A-Z]+\d+\s+Ring\s*\d+.*)$',site,re.I)
     description1=project+(split.group(1).strip().rstrip('-').strip() if split else '')+' -'
     description2=split.group(2).strip() if split else site
     date=field(r'Bill Date\s+(\S+)',inv,'Invoice date')
